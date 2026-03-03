@@ -1,0 +1,692 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>KAVACH-VAJRA | Emergency Hospital Routing</title>
+
+  <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@400;500;600;700&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet"/>
+  <!-- Leaflet for map -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"/>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+
+  <style>
+    *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+    :root{
+      --navy:#0d1b2a; --navy2:#132238; --navy3:#1a3a5c;
+      --gold:#02b287; --gold2:#01a07a;
+      --red:#e74c3c; --green:#2ecc71;
+      --white:#f0f4f8; --gray:#8392a5; --light:#1e3550;
+    }
+    html{scroll-behavior:smooth}
+    body{font-family:'Inter',sans-serif;background:var(--navy);color:var(--white);min-height:100vh;overflow-x:hidden}
+    ::-webkit-scrollbar{width:5px}::-webkit-scrollbar-track{background:var(--navy)}::-webkit-scrollbar-thumb{background:rgba(2,178,135,.35);border-radius:3px}
+    ::-webkit-scrollbar-thumb:hover{background:rgba(2,178,135,.6)}
+
+    /* NAV */
+    nav{position:fixed;top:0;left:0;right:0;z-index:2000;background:rgba(13,27,42,0.95);backdrop-filter:blur(16px);border-bottom:1px solid rgba(2,178,135,0.15);height:62px;display:flex;align-items:center;justify-content:space-between;padding:0 2rem}
+    .brand{display:flex;align-items:center;gap:10px;text-decoration:none;cursor:pointer}
+    
+    .brand-text{font-family:'Rajdhani',sans-serif;font-size:1.35rem;font-weight:700;letter-spacing:.04em}
+    .brand-sub{font-size:.65rem;color:var(--gold);letter-spacing:.12em;text-transform:uppercase;margin-top:-2px}
+    .nav-right{display:flex;align-items:center;gap:1rem}
+    .nav-link{color:var(--gray);font-size:.85rem;cursor:pointer;padding:.4rem .8rem;border-radius:6px;transition:all .2s;border:none;background:none;font-family:'Inter',sans-serif}
+    .nav-link:hover{color:#e74c3c;background:rgba(231,76,60,.08)}
+    .nav-btn{background:var(--gold);color:var(--navy);font-weight:700;font-size:.85rem;padding:.45rem 1.1rem;border-radius:8px;border:none;cursor:pointer;transition:all .2s;font-family:'Rajdhani',sans-serif;letter-spacing:.05em}
+    .nav-btn:hover{background:var(--gold2);transform:translateY(-1px);box-shadow:0 6px 18px rgba(2,178,135,.3)}
+
+    /* PAGES */
+    .page{display:none;padding-top:62px;min-height:100vh}
+    .page.active{display:block}
+
+    /* HERO */
+    .hero{position:relative;padding:4rem 2rem 3rem;text-align:center;overflow:hidden;background:radial-gradient(ellipse at 50% -10%,rgba(2,178,135,.08) 0%,transparent 65%)}
+    .hero::before{content:'';position:absolute;inset:0;background-image:repeating-linear-gradient(0deg,transparent,transparent 38px,rgba(2,178,135,.025) 38px,rgba(2,178,135,.025) 39px),repeating-linear-gradient(90deg,transparent,transparent 38px,rgba(2,178,135,.025) 38px,rgba(2,178,135,.025) 39px);pointer-events:none}
+    .hero-badge{display:inline-flex;align-items:center;gap:6px;background:rgba(231,76,60,.12);border:1px solid rgba(231,76,60,.35);color:#e74c3c;font-size:.75rem;font-weight:700;padding:.3rem .9rem;border-radius:20px;margin-bottom:1.2rem;letter-spacing:.08em;text-transform:uppercase;animation:pulseBadge 2s infinite}
+    @keyframes pulseBadge{0%,100%{box-shadow:0 0 0 0 rgba(231,76,60,.3)}50%{box-shadow:0 0 0 8px rgba(231,76,60,0)}}
+    .hero h1{font-family:'Rajdhani',sans-serif;font-size:clamp(2.2rem,5.5vw,4rem);font-weight:700;line-height:1.1;margin-bottom:1rem}
+    .hero h1 span{color:var(--gold)}
+    .hero p{color:var(--gray);font-size:1rem;max-width:560px;margin:0 auto 2rem;line-height:1.7}
+    .hero-actions{display:flex;gap:1rem;justify-content:center;flex-wrap:wrap}
+    .btn-glow{background:var(--gold);color:var(--navy);border:none;font-weight:700;font-size:.95rem;padding:.8rem 2rem;border-radius:8px;cursor:pointer;transition:all .2s;font-family:'Rajdhani',sans-serif;letter-spacing:.05em;display:inline-flex;align-items:center;gap:6px;box-shadow:0 0 24px rgba(2,178,135,.3)}
+    .btn-glow:hover{background:var(--gold2);transform:translateY(-2px);box-shadow:0 8px 28px rgba(2,178,135,.4)}
+    .btn-outline{background:rgba(231,76,60,.08);color:#e74c3c;border:1px solid rgba(231,76,60,.4);font-weight:600;font-size:.95rem;padding:.8rem 2rem;border-radius:8px;cursor:pointer;transition:all .2s;font-family:'Inter',sans-serif}
+    .btn-outline:hover{background:rgba(231,76,60,.18);border-color:#e74c3c;color:#ff6b5b;transform:translateY(-1px)}
+
+    /* STATUS BAR */
+    .status-bar{display:flex;justify-content:center;gap:2rem;padding:1rem;flex-wrap:wrap;border-top:1px solid rgba(255,255,255,.04);border-bottom:1px solid rgba(255,255,255,.04);background:rgba(19,34,56,.5);margin-top:2rem}
+    .status-item{display:flex;align-items:center;gap:6px;font-size:.8rem;color:var(--gray)}
+    .dot{width:7px;height:7px;border-radius:50%;animation:blink 1.5s infinite}
+    .dot-green{background:var(--green)}
+    .dot-gold{background:var(--gold)}
+    .dot-red{background:var(--red)}
+    @keyframes blink{0%,100%{opacity:1}50%{opacity:.3}}
+
+    /* MAP SECTION */
+    .map-section{padding:2rem;display:flex;justify-content:center}
+    .map-wrapper{display:grid;grid-template-columns:340px 1fr;gap:1.5rem;max-width:1400px;width:100%;margin:0 auto}
+    .map-wrapper.map-hidden{grid-template-columns:340px;max-width:340px;margin:0 auto}
+    .map-panel{display:none}
+    .map-panel.show{display:block}
+    .panel{background:var(--navy2);border:1px solid rgba(255,255,255,.06);border-radius:14px;overflow:hidden}
+    .panel-header{padding:1rem 1.2rem;border-bottom:1px solid rgba(255,255,255,.06);display:flex;align-items:center;gap:8px}
+    .panel-header h3{font-family:'Rajdhani',sans-serif;font-size:1rem;font-weight:700}
+    .panel-header .count{background:rgba(2,178,135,.15);color:var(--gold);border-radius:20px;padding:.1rem .5rem;font-size:.75rem;font-weight:700;margin-left:auto}
+
+    /* CONTROLS */
+    .controls{padding:1rem 1.2rem;border-bottom:1px solid rgba(255,255,255,.06)}
+    .locate-btn{width:100%;background:var(--gold);color:var(--navy);border:none;border-radius:8px;padding:.7rem;font-weight:700;font-size:.9rem;cursor:pointer;transition:all .2s;font-family:'Rajdhani',sans-serif;display:flex;align-items:center;justify-content:center;gap:6px}
+    .locate-btn:hover{background:var(--gold2)}
+    .locate-btn:disabled{opacity:.6;cursor:not-allowed}
+    .radius-control{margin-top:.8rem}
+    .radius-control label{font-size:.75rem;color:var(--gray);font-weight:600;text-transform:uppercase;letter-spacing:.06em}
+    .radius-control select{width:100%;margin-top:.3rem;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);border-radius:7px;color:var(--white);padding:.55rem .8rem;font-size:.85rem;font-family:'Inter',sans-serif;outline:none}
+    .radius-control select:focus{border-color:var(--gold)}
+    .radius-control select option{background:var(--navy2)}
+
+    /* HOSPITAL LIST */
+    .hospital-list{overflow-y:auto;max-height:calc(100vh - 350px)}
+    .hospital-item{padding:.9rem 1.2rem;border-bottom:1px solid rgba(255,255,255,.04);cursor:pointer;transition:all .2s;display:flex;gap:.75rem;align-items:flex-start}
+    .hospital-item:hover,.hospital-item.active{background:rgba(2,178,135,.06);border-left:2px solid var(--gold)}
+    .hospital-num{width:26px;height:26px;border-radius:50%;background:rgba(2,178,135,.15);color:var(--gold);font-size:.75rem;font-weight:700;display:flex;align-items:center;justify-content:center;flex-shrink:0;margin-top:1px}
+    .hospital-info{flex:1;min-width:0}
+    .hospital-name{font-weight:600;font-size:.875rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .hospital-meta{display:flex;gap:.5rem;margin-top:.25rem;flex-wrap:wrap}
+    .h-badge{font-size:.7rem;padding:.15rem .45rem;border-radius:10px;font-weight:600}
+    .h-dist{background:rgba(52,152,219,.15);color:#3498db}
+    .h-time{background:rgba(39,174,96,.15);color:var(--green)}
+    .h-type{background:rgba(2,178,135,.12);color:var(--gold)}
+    .hospital-addr{font-size:.72rem;color:var(--gray);margin-top:.2rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .route-btn{background:rgba(231,76,60,.1);border:1px solid rgba(231,76,60,.35);color:#e74c3c;border-radius:6px;padding:.3rem .6rem;font-size:.72rem;font-weight:600;cursor:pointer;transition:all .2s;white-space:nowrap;margin-top:.35rem;font-family:'Inter',sans-serif}
+    .route-btn:hover{background:rgba(231,76,60,.22);border-color:#e74c3c}
+    .sos-btn{background:rgba(231,76,60,.1);border:1px solid rgba(231,76,60,.3);color:#e74c3c;border-radius:6px;padding:.3rem .6rem;font-size:.72rem;font-weight:600;cursor:pointer;transition:all .2s;white-space:nowrap;margin-top:.35rem;font-family:'Inter',sans-serif}
+    .sos-btn:hover{background:rgba(231,76,60,.2)}
+
+    /* MAP */
+    #map{height:calc(100vh - 200px);min-height:500px;border-radius:12px;overflow:hidden;position:relative}
+    .leaflet-container{background:var(--navy2)}
+
+    /* ROUTE INFO */
+    .route-info{padding:.8rem 1.2rem;background:rgba(2,178,135,.05);border-top:1px solid rgba(2,178,135,.15);font-size:.8rem;display:none}
+    .route-info.show{display:block}
+    .route-info-grid{display:grid;grid-template-columns:1fr 1fr;gap:.5rem}
+    .ri-item span:first-child{color:var(--gray);display:block;font-size:.7rem;margin-bottom:.1rem;text-transform:uppercase;letter-spacing:.05em}
+    .ri-item span:last-child{font-weight:600;color:var(--gold)}
+    .ri-clear{display:inline-flex;align-items:center;gap:4px;color:#e74c3c;font-size:.72rem;cursor:pointer;margin-top:.5rem;border:none;background:none;font-family:'Inter',sans-serif}
+
+    /* LOADING / EMPTY */
+    .loading-state,.empty-state{padding:2rem;text-align:center;color:var(--gray)}
+    .spinner{width:28px;height:28px;border:3px solid rgba(2,178,135,.2);border-top-color:var(--gold);border-radius:50%;animation:spin .7s linear infinite;margin:0 auto .75rem}
+    @keyframes spin{to{transform:rotate(360deg)}}
+    .empty-icon{font-size:2.5rem;margin-bottom:.5rem;opacity:.4}
+
+    /* ── DEMO FORM PAGE ── */
+    .demo-page{max-width:700px;margin:0 auto;padding:3rem 1.5rem}
+    .demo-header{text-align:center;margin-bottom:2.5rem}
+    .demo-badge{display:inline-flex;align-items:center;gap:5px;background:rgba(2,178,135,.1);border:1px solid rgba(2,178,135,.3);color:var(--gold);font-size:.72rem;font-weight:700;padding:.25rem .7rem;border-radius:20px;letter-spacing:.1em;text-transform:uppercase;margin-bottom:1rem}
+    .demo-header h1{font-family:'Rajdhani',sans-serif;font-size:2.5rem;font-weight:700;line-height:1.1}
+    .demo-header p{color:var(--gray);margin-top:.6rem;font-size:.95rem}
+    .demo-card{background:var(--navy2);border:1px solid rgba(255,255,255,.07);border-radius:16px;padding:2rem}
+    .form-grid{display:grid;grid-template-columns:1fr 1fr;gap:1rem}
+    .form-group{margin-bottom:0}
+    .form-group.full{grid-column:1/-1}
+    label{display:block;font-size:.78rem;font-weight:600;color:var(--gray);text-transform:uppercase;letter-spacing:.05em;margin-bottom:.4rem}
+    .req::after{content:' *';color:var(--gold)}
+    input,select,textarea{width:100%;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);border-radius:8px;color:var(--white);padding:.7rem .9rem;font-size:.88rem;font-family:'Inter',sans-serif;transition:border-color .2s,box-shadow .2s;outline:none;-webkit-appearance:none}
+    input::placeholder,textarea::placeholder{color:rgba(255,255,255,.22)}
+    input:focus,select:focus,textarea:focus{border-color:var(--gold);box-shadow:0 0 0 3px rgba(2,178,135,.1)}
+    input.err,select.err,textarea.err{border-color:var(--red);box-shadow:0 0 0 3px rgba(231,76,60,.1)}
+    input.ok,select.ok,textarea.ok{border-color:var(--green)}
+    select option{background:var(--navy2)}
+    .ferr{color:#e74c3c;font-size:.74rem;margin-top:.25rem;display:flex;align-items:center;gap:3px}
+    .ferr::before{content:'⚠'}
+    .phone-wrap{position:relative}
+    .phone-pre{position:absolute;left:.9rem;top:50%;transform:translateY(-50%);color:var(--gold);font-size:.88rem;font-weight:600;pointer-events:none}
+    .phone-in{padding-left:2.8rem!important}
+    .submit-btn{width:100%;background:var(--gold);color:var(--navy);border:none;border-radius:8px;padding:.9rem;font-size:1rem;font-weight:700;cursor:pointer;transition:all .2s;font-family:'Rajdhani',sans-serif;letter-spacing:.06em;margin-top:.5rem;display:flex;align-items:center;justify-content:center;gap:8px}
+    .submit-btn:hover:not(:disabled){background:var(--gold2);transform:translateY(-1px);box-shadow:0 8px 24px rgba(2,178,135,.3)}
+    .submit-btn:disabled{opacity:.5;cursor:not-allowed}
+    .success-wrap{text-align:center;padding:3rem 2rem;background:var(--navy2);border:1px solid rgba(255,255,255,.07);border-radius:16px}
+    .success-icon{font-size:3rem;margin-bottom:.75rem;display:block}
+    .success-wrap h2{font-family:'Rajdhani',sans-serif;font-size:1.8rem;color:var(--green);margin-bottom:.5rem}
+    .success-wrap p{color:var(--gray);font-size:.9rem}
+
+    /* TOAST */
+    .toast{position:fixed;bottom:1.5rem;right:1.5rem;z-index:9999;background:var(--navy2);border:1px solid rgba(255,255,255,.08);border-radius:10px;padding:.9rem 1.2rem;box-shadow:0 8px 28px rgba(0,0,0,.4);display:flex;align-items:center;gap:8px;font-size:.85rem;animation:slideUp .3s ease;max-width:300px}
+    .toast.t-err{border-color:rgba(231,76,60,.4)}
+    .toast.t-ok{border-color:rgba(39,174,96,.4)}
+    @keyframes slideUp{from{transform:translateY(16px);opacity:0}to{transform:translateY(0);opacity:1}}
+
+    /* FOOTER */
+    footer{padding:1.5rem 2rem;border-top:1px solid rgba(255,255,255,.05);display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:.5rem;font-size:.78rem;color:var(--gray)}
+    footer a{color:var(--gold);text-decoration:none}
+
+    /* RESPONSIVE */
+    @media(max-width:900px){
+      .map-wrapper{grid-template-columns:1fr;grid-template-rows:auto}
+      .map-wrapper.map-hidden{max-width:100%}
+      .hospital-list{max-height:300px}
+      #map{height:400px!important;min-height:400px}
+      .form-grid{grid-template-columns:1fr}
+      .form-group.full{grid-column:auto}
+    }
+    @media(max-width:600px){
+      nav{padding:0 1rem}
+      .map-section{padding:1rem}
+    }
+  </style>
+</head>
+<body>
+
+<!-- NAV -->
+<nav>
+  <div class="brand" onclick="showPage('home')">
+    <div>
+      <div class="brand-text">KAVACH-VAJRA</div>
+      <div class="brand-sub">Emergency Routing</div>
+    </div>
+  </div>
+  <div class="nav-right">
+    <button class="nav-link" onclick="showPage('home')">🗺️ Live Map</button>
+    <button class="nav-btn" onclick="showPage('demo')">📋 Request Demo</button>
+  </div>
+</nav>
+
+<!-- ══════════════ HOME PAGE ══════════════ -->
+<div id="page-home" class="page active">
+  <div class="hero">
+    <div class="hero-badge">🚨 Emergency Response System</div>
+    <h1>Find Nearest<br/><span>Hospitals</span> Instantly</h1>
+    <p>Real-time geolocation + intelligent routing to find the closest hospitals from your live location. Powered by TomTom.</p>
+    <div class="hero-actions">
+      <button class="btn-glow" onclick="locateAndFind()">📍 Find Hospitals Near Me</button>
+      <button class="btn-outline" onclick="showPage('demo')">Request Demo Access</button>
+    </div>
+  </div>
+  <div class="status-bar">
+    <div class="status-item"><div class="dot dot-green"></div>TomTom API Active</div>
+    <div class="status-item"><div class="dot dot-gold"></div>Live GPS Enabled</div>
+    <div class="status-item"><div class="dot dot-red"></div>Emergency Routing Ready</div>
+  </div>
+
+  <!-- MAP -->
+  <div class="map-section">
+    <div class="map-wrapper map-hidden" id="map-wrapper">
+      <!-- SIDE PANEL -->
+      <div class="panel">
+        <div class="panel-header">
+          <span>🏥</span>
+          <h3>Nearby Hospitals</h3>
+          <span class="count" id="hosp-count">0</span>
+        </div>
+        <div class="controls">
+          <button class="locate-btn" id="locate-btn" onclick="locateAndFind()">
+            📍 Use My Live Location
+          </button>
+          <div class="radius-control">
+            <label>Search Radius</label>
+            <select id="radius-select" onchange="if(window._userLat) searchHospitals(window._userLat, window._userLng)">
+              <option value="2000">2 km</option>
+              <option value="5000" selected>5 km</option>
+              <option value="10000">10 km</option>
+              <option value="20000">20 km</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Route Info -->
+        <div class="route-info" id="route-info">
+          <div class="route-info-grid">
+            <div class="ri-item"><span>Distance</span><span id="ri-dist">—</span></div>
+            <div class="ri-item"><span>Travel Time</span><span id="ri-time">—</span></div>
+            <div class="ri-item"><span>Hospital</span><span id="ri-name" style="font-size:.72rem">—</span></div>
+            <div class="ri-item"><span>Route Type</span><span id="ri-type">Fastest</span></div>
+          </div>
+          <button class="ri-clear" onclick="clearRoute()">✕ Clear Route</button>
+        </div>
+
+        <!-- List -->
+        <div class="hospital-list" id="hospital-list">
+          <div class="empty-state">
+            <div class="empty-icon">🏥</div>
+            <div>Click <strong>"Use My Live Location"</strong><br/>to discover nearby hospitals</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- MAP -->
+      <div class="panel map-panel" id="map-panel" style="overflow:hidden;padding:0">
+        <div id="map"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════ DEMO PAGE ══════════════ -->
+<div id="page-demo" class="page">
+  <div class="demo-page">
+    <div class="demo-header">
+      <div class="demo-badge">⚡ Exclusive Access</div>
+      <h1>REQUEST DEMO</h1>
+      <p>Experience KAVACH-VAJRA's full emergency routing simulation. Request exclusive access.</p>
+    </div>
+    <div id="demo-form-wrap">
+      <div class="demo-card">
+        <form id="demo-form" onsubmit="submitDemo(event)">
+          <div class="form-grid">
+            <div class="form-group">
+              <label class="req">Full Name</label>
+              <input type="text" id="d-name" placeholder="Arjun Sharma" maxlength="80"/>
+              <div class="ferr" id="e-name" style="display:none"></div>
+            </div>
+            <div class="form-group">
+              <label class="req">Email Address</label>
+              <input type="email" id="d-email" placeholder="arjun@example.com"/>
+              <div class="ferr" id="e-email" style="display:none"></div>
+            </div>
+            <div class="form-group">
+              <label class="req">Phone Number</label>
+              <div class="phone-wrap">
+                <span class="phone-pre">+91</span>
+                <input type="tel" id="d-phone" class="phone-in" placeholder="98765 43210" maxlength="10"
+                  oninput="this.value=this.value.replace(/\D/g,'').slice(0,10)"/>
+              </div>
+              <div class="ferr" id="e-phone" style="display:none"></div>
+            </div>
+            <div class="form-group">
+              <label class="req">Organization</label>
+              <input type="text" id="d-org" placeholder=""/>
+              <div class="ferr" id="e-org" style="display:none"></div>
+            </div>
+            <div class="form-group full">
+              <label class="req">Your Role</label>
+              <select id="d-role">
+                <option value="">— Select your role —</option>
+                <option>Government Official</option>
+                <option>Defence / Military</option>
+                <option>Investor</option>
+                <option>Healthcare Provider</option>
+                <option>Researcher / Academic</option>
+                <option>Media / Press</option>
+                <option>Other</option>
+              </select>
+              <div class="ferr" id="e-role" style="display:none"></div>
+            </div>
+            <div class="form-group full">
+              <label class="req">Why do you want to see the demo?</label>
+              <textarea id="d-msg" rows="4" placeholder="Describe your use case or organization's need..."></textarea>
+              <div class="ferr" id="e-msg" style="display:none"></div>
+            </div>
+          </div>
+          <button type="submit" class="submit-btn" id="demo-submit-btn">
+            <span>📤</span> Request Demo Access
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+
+<footer>
+  <div>© 2026 <strong>Kavach-Vajra Systems</strong> · Emergency Routing Platform</div>
+  <div>Built with <strong style="color:var(--gold)">VAJRA — AI</strong></div>
+</footer>
+
+<!-- TOAST -->
+<div id="toast" class="toast" style="display:none"></div>
+
+<script>
+/* ═══════════════════════════════════════
+   CONFIG
+═══════════════════════════════════════ */
+const TOMTOM_KEY = 'kOVA2r8CSor327Pc0LHhTBkJmfYt10nX';
+const TG_TOKEN   = '8674012746:AAFdrGAZQiTkl1YDxFgLNCPQRTu2aqGRx_A';
+const TG_CHAT    = '2131042994';
+
+/* ═══════════════════════════════════════
+   PAGE NAVIGATION
+═══════════════════════════════════════ */
+function showPage(id) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.getElementById('page-' + id).classList.add('active');
+  window.scrollTo(0, 0);
+  if (id === 'home' && !window._mapInited) initMap();
+}
+
+/* ═══════════════════════════════════════
+   MAP
+═══════════════════════════════════════ */
+let map, userMarker, routeLayer, hospitalMarkers = [];
+let _hospitals = [];
+
+function initMap() {
+  window._mapInited = true;
+  map = L.map('map', { zoomControl: true, attributionControl: false }).setView([20.5937, 78.9629], 5);
+
+  // Dark tile layer via CartoDB
+  L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+    maxZoom: 19
+  }).addTo(map);
+
+  // Attribution
+  L.control.attribution({ position: 'bottomright', prefix: false })
+    .addAttribution('© CartoDB · © TomTom')
+    .addTo(map);
+}
+
+/* ═══════════════════════════════════════
+   GEOLOCATION + SEARCH
+═══════════════════════════════════════ */
+async function locateAndFind() {
+  if (!window._mapInited) initMap();
+  const btn = document.getElementById('locate-btn');
+  btn.disabled = true;
+  btn.innerHTML = '<div class="spinner" style="width:18px;height:18px;margin:0"></div> Locating...';
+
+  if (!navigator.geolocation) {
+    showToast('Geolocation not supported by your browser.', 'err');
+    btn.disabled = false;
+    btn.innerHTML = '📍 Use My Live Location';
+    return;
+  }
+
+  navigator.geolocation.getCurrentPosition(
+    pos => {
+      window._userLat = pos.coords.latitude;
+      window._userLng = pos.coords.longitude;
+      placeUserMarker(window._userLat, window._userLng);
+      searchHospitals(window._userLat, window._userLng);
+      btn.disabled = false;
+      btn.innerHTML = '🔄 Refresh Location';
+    },
+    err => {
+      showToast('Location access denied. Please enable GPS.', 'err');
+      btn.disabled = false;
+      btn.innerHTML = '📍 Use My Live Location';
+    },
+    { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 }
+  );
+}
+
+function placeUserMarker(lat, lng) {
+  if (userMarker) userMarker.remove();
+  const icon = L.divIcon({
+    html: `<div style="width:18px;height:18px;border-radius:50%;background:#02b287;border:3px solid #fff;box-shadow:0 0 14px rgba(2,178,135,.8)"></div>`,
+    className: '', iconAnchor: [9, 9]
+  });
+  userMarker = L.marker([lat, lng], { icon }).addTo(map);
+  userMarker.bindPopup('<b style="color:#0d1b2a">📍 Your Location</b>').openPopup();
+  map.setView([lat, lng], 13);
+}
+
+async function searchHospitals(lat, lng) {
+  const radius = document.getElementById('radius-select').value;
+  setListLoading();
+
+  try {
+    const url = `https://api.tomtom.com/search/2/nearbySearch/.json?lat=${lat}&lon=${lng}&radius=${radius}&categorySet=7321&limit=20&key=${TOMTOM_KEY}`;
+    const res = await fetch(url);
+    const data = await res.json();
+
+    clearHospitalMarkers();
+    _hospitals = (data.results || []).map((r, i) => ({
+      id: i,
+      name: r.poi?.name || 'Hospital',
+      address: r.address?.freeformAddress || '',
+      lat: r.position.lat,
+      lng: r.position.lon,
+      dist: r.dist ? (r.dist / 1000).toFixed(1) : '?',
+      phone: r.poi?.phone || '',
+    }));
+
+    renderHospitalList(_hospitals, lat, lng);
+    placeHospitalMarkers(_hospitals);
+    document.getElementById('hosp-count').textContent = _hospitals.length;
+
+    if (_hospitals.length === 0) {
+      document.getElementById('hospital-list').innerHTML = `<div class="empty-state"><div class="empty-icon">🔍</div><div>No hospitals found in this radius.<br/>Try increasing the search area.</div></div>`;
+    }
+  } catch(e) {
+    showToast('Failed to fetch hospitals. Check connection.', 'err');
+    document.getElementById('hospital-list').innerHTML = `<div class="empty-state"><div class="empty-icon">⚠️</div><div>Error fetching data.<br/>${e.message}</div></div>`;
+  }
+}
+
+function setListLoading() {
+  document.getElementById('hospital-list').innerHTML = `<div class="loading-state"><div class="spinner"></div>Finding hospitals nearby...</div>`;
+}
+
+function renderHospitalList(hospitals, userLat, userLng) {
+  const list = document.getElementById('hospital-list');
+  if (!hospitals.length) return;
+  list.innerHTML = hospitals.map((h, i) => {
+    const estTime = Math.ceil(parseFloat(h.dist) / 0.5);
+    return `
+    <div class="hospital-item" id="hi-${i}" onclick="selectHospital(${i})">
+      <div class="hospital-num">${i + 1}</div>
+      <div class="hospital-info">
+        <div class="hospital-name" title="${h.name}">${h.name}</div>
+        <div class="hospital-addr">${h.address || 'Address unavailable'}</div>
+        <div class="hospital-meta">
+          <span class="h-badge h-dist">📏 ${h.dist} km</span>
+          <span class="h-badge h-time">⏱ ~${estTime} min</span>
+          <span class="h-badge h-type">🏥 Hospital</span>
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px">
+          <button class="route-btn" onclick="event.stopPropagation();getRoute(${i})">🗺️ Get Route</button>
+          ${h.phone ? `<button class="sos-btn" onclick="event.stopPropagation();callHospital('${h.phone}')">📞 Call</button>` : ''}
+          <button class="sos-btn" onclick="event.stopPropagation();openGoogleMaps(${h.lat},${h.lng})">↗ Maps</button>
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function placeHospitalMarkers(hospitals) {
+  hospitals.forEach((h, i) => {
+    const icon = L.divIcon({
+      html: `<div style="background:#e74c3c;color:#fff;width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:.7rem;font-weight:700;border:2px solid #fff;box-shadow:0 2px 8px rgba(231,76,60,.6);cursor:pointer">${i+1}</div>`,
+      className: '', iconAnchor: [13, 13]
+    });
+    const m = L.marker([h.lat, h.lng], { icon }).addTo(map);
+    m.bindPopup(`<b style="color:#0d1b2a">${h.name}</b><br><span style="font-size:.75rem;color:#555">${h.address}</span><br><span style="font-size:.72rem;color:#e74c3c">📏 ${h.dist} km away</span>`);
+    m.on('click', () => selectHospital(i));
+    hospitalMarkers.push(m);
+  });
+}
+
+function clearHospitalMarkers() {
+  hospitalMarkers.forEach(m => m.remove());
+  hospitalMarkers = [];
+}
+
+function showMap() {
+  const wrapper = document.getElementById('map-wrapper');
+  const panel = document.getElementById('map-panel');
+  if (!panel.classList.contains('show')) {
+    panel.classList.add('show');
+    wrapper.classList.remove('map-hidden');
+    setTimeout(() => map.invalidateSize(), 50);
+  }
+}
+
+function selectHospital(i) {
+  showMap();
+  document.querySelectorAll('.hospital-item').forEach(el => el.classList.remove('active'));
+  const el = document.getElementById('hi-' + i);
+  if (el) { el.classList.add('active'); el.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }
+  const h = _hospitals[i];
+  if (h) {
+    map.setView([h.lat, h.lng], 15);
+    hospitalMarkers[i]?.openPopup();
+  }
+}
+
+/* ═══════════════════════════════════════
+   ROUTING (TomTom Routing API)
+═══════════════════════════════════════ */
+async function getRoute(i) {
+  if (!window._userLat) { showToast('Please enable location first.', 'err'); return; }
+  const h = _hospitals[i];
+  if (!h) return;
+  if (routeLayer) { routeLayer.remove(); routeLayer = null; }
+
+  showToast('Calculating route...', 'ok');
+
+  try {
+    const url = `https://api.tomtom.com/routing/1/calculateRoute/${window._userLat},${window._userLng}:${h.lat},${h.lng}/json?routeType=fastest&traffic=true&key=${TOMTOM_KEY}`;
+    const res = await fetch(url);
+    const data = await res.json();
+    const route = data.routes?.[0];
+    if (!route) throw new Error('No route found');
+
+    const points = route.legs[0].points.map(p => [p.latitude, p.longitude]);
+    routeLayer = L.polyline(points, { color: '#02b287', weight: 5, opacity: .85, dashArray: null }).addTo(map);
+    map.fitBounds(routeLayer.getBounds(), { padding: [40, 40] });
+
+    const distKm = (route.summary.lengthInMeters / 1000).toFixed(1);
+    const timeMins = Math.ceil(route.summary.travelTimeInSeconds / 60);
+
+    document.getElementById('ri-dist').textContent = distKm + ' km';
+    document.getElementById('ri-time').textContent = timeMins + ' min';
+    document.getElementById('ri-name').textContent = h.name;
+    document.getElementById('route-info').classList.add('show');
+
+    showToast(`Route found: ${distKm} km · ${timeMins} min`, 'ok');
+    selectHospital(i);
+  } catch(e) {
+    showToast('Routing failed: ' + e.message, 'err');
+  }
+}
+
+function clearRoute() {
+  if (routeLayer) { routeLayer.remove(); routeLayer = null; }
+  document.getElementById('route-info').classList.remove('show');
+  if (window._userLat) map.setView([window._userLat, window._userLng], 13);
+}
+
+function callHospital(phone) {
+  window.location.href = 'tel:' + phone;
+}
+
+function openGoogleMaps(lat, lng) {
+  window.open(`https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`, '_blank');
+}
+
+/* ═══════════════════════════════════════
+   DEMO FORM
+═══════════════════════════════════════ */
+function setField(id, cls) {
+  const el = document.getElementById(id);
+  if (el) { el.className = el.className.replace(/\b(err|ok)\b/g,'').trim(); if(cls) el.classList.add(cls); }
+}
+function showErr(id, msg) {
+  const el = document.getElementById('e-' + id);
+  if (!el) return;
+  if (msg) { el.textContent = msg; el.style.display = 'flex'; setField('d-'+id,'err'); }
+  else { el.style.display = 'none'; setField('d-'+id,'ok'); }
+}
+
+async function submitDemo(e) {
+  e.preventDefault();
+  let valid = true;
+
+  const name  = document.getElementById('d-name').value.trim();
+  const email = document.getElementById('d-email').value.trim();
+  const phone = document.getElementById('d-phone').value.trim();
+  const org   = document.getElementById('d-org').value.trim();
+  const role  = document.getElementById('d-role').value;
+  const msg   = document.getElementById('d-msg').value.trim();
+
+  // Validate
+  if (!name || name.length < 2) { showErr('name','Full name is required (min 2 chars)'); valid = false; } else showErr('name','');
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) { showErr('email','Enter a valid email address'); valid = false; } else showErr('email','');
+  if (!/^[6-9]\d{9}$/.test(phone)) { showErr('phone','Enter valid 10-digit Indian mobile number'); valid = false; } else showErr('phone','');
+  if (!org) { showErr('org','Organization is required'); valid = false; } else showErr('org','');
+  if (!role) { showErr('role','Please select your role'); valid = false; } else showErr('role','');
+  if (!msg || msg.length < 10) { showErr('msg','Please describe your use case (min 10 chars)'); valid = false; } else showErr('msg','');
+
+  if (!valid) { showToast('Please fix all errors before submitting.','err'); return; }
+
+  const btn = document.getElementById('demo-submit-btn');
+  btn.disabled = true;
+  btn.innerHTML = '<div class="spinner" style="width:18px;height:18px;margin:0"></div> Submitting...';
+
+  // Send to Telegram
+  const text = `🚨 *New Demo Request — KAVACH-VAJRA*\n\n` +
+    `👤 *Name:* ${name}\n` +
+    `✉️ *Email:* ${email}\n` +
+    `📞 *Phone:* +91${phone}\n` +
+    `🏢 *Org:* ${org}\n` +
+    `🎭 *Role:* ${role}\n\n` +
+    `💬 *Message:*\n${msg}`;
+
+  try {
+    await fetch(`https://api.telegram.org/bot${TG_TOKEN}/sendMessage`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ chat_id: TG_CHAT, text, parse_mode: 'Markdown' })
+    });
+  } catch(_) { /* silently continue even if TG fails */ }
+
+  // Also open mailto as fallback
+  const subject = encodeURIComponent('Request Demo - KAVACH Vajra');
+  const body = encodeURIComponent(`New Demo Request\n\nName: ${name}\nEmail: ${email}\nPhone: +91${phone}\nOrganization: ${org}\nRole: ${role}\n\nMessage:\n${msg}`);
+  // Open mailto in background (may or may not trigger)
+  const a = document.createElement('a');
+  a.href = `mailto:kavachvajra@gmail.com?subject=${subject}&body=${body}`;
+  a.style.display = 'none';
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+
+  // Show success
+  document.getElementById('demo-form-wrap').innerHTML = `
+    <div class="success-wrap">
+      <span class="success-icon">✅</span>
+      <h2>Request Received!</h2>
+      <p>Thank you, <strong>${name}</strong>. Our team will contact you at <strong>${email}</strong> within 24–48 hours.</p>
+      <p style="margin-top:.5rem;color:var(--gold);font-size:.85rem">Reference: KV-DEMO-${Date.now().toString().slice(-6)}</p>
+      <button class="btn-glow" style="margin-top:1.5rem" onclick="resetDemo()">Submit Another Request</button>
+    </div>`;
+}
+
+function resetDemo() {
+  document.getElementById('demo-form-wrap').innerHTML = `
+    <div class="demo-card">
+      <form id="demo-form" onsubmit="submitDemo(event)">
+        <div class="form-grid">
+          <div class="form-group"><label class="req">Full Name</label><input type="text" id="d-name" placeholder="Arjun Sharma" maxlength="80"/><div class="ferr" id="e-name" style="display:none"></div></div>
+          <div class="form-group"><label class="req">Email Address</label><input type="email" id="d-email" placeholder="arjun@example.com"/><div class="ferr" id="e-email" style="display:none"></div></div>
+          <div class="form-group"><label class="req">Phone Number</label><div class="phone-wrap"><span class="phone-pre">+91</span><input type="tel" id="d-phone" class="phone-in" placeholder="98765 43210" maxlength="10" oninput="this.value=this.value.replace(/\\D/g,'').slice(0,10)"/></div><div class="ferr" id="e-phone" style="display:none"></div></div>
+          <div class="form-group"><label class="req">Organization</label><input type="text" id="d-org" placeholder=""/><div class="ferr" id="e-org" style="display:none"></div></div>
+          <div class="form-group full"><label class="req">Your Role</label><select id="d-role"><option value="">— Select your role —</option><option>Government Official</option><option>Defence / Military</option><option>Investor</option><option>Healthcare Provider</option><option>Researcher / Academic</option><option>Media / Press</option><option>Other</option></select><div class="ferr" id="e-role" style="display:none"></div></div>
+          <div class="form-group full"><label class="req">Why do you want to see the demo?</label><textarea id="d-msg" rows="4" placeholder="Describe your use case..."></textarea><div class="ferr" id="e-msg" style="display:none"></div></div>
+        </div>
+        <button type="submit" class="submit-btn" id="demo-submit-btn"><span>📤</span> Request Demo Access</button>
+      </form>
+    </div>`;
+}
+
+/* ═══════════════════════════════════════
+   TOAST
+═══════════════════════════════════════ */
+let _toastTimer;
+function showToast(msg, type = 'ok') {
+  clearTimeout(_toastTimer);
+  const t = document.getElementById('toast');
+  t.className = 'toast t-' + type;
+  t.innerHTML = (type === 'ok' ? '✅' : '❌') + ' ' + msg;
+  t.style.display = 'flex';
+  _toastTimer = setTimeout(() => { t.style.display = 'none'; }, 3500);
+}
+
+/* ═══════════════════════════════════════
+   INIT
+═══════════════════════════════════════ */
+window.addEventListener('load', () => {
+  initMap();
+});
+</script>
+</body>
+</html>
